@@ -1,0 +1,47 @@
+name: JavaScript tests
+
+# Tests and lints an npm package. With a core repo it installs that checkout in place of the published @synqt/core.
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Folder the repo is checked out into (for example javascript-ui)
+        type: string
+        required: true
+      core-repo:
+        description: Repository of the core package, when this package builds against it from source
+        type: string
+        default: ''
+      core-dir:
+        description: Folder the core package is checked out into (for example javascript-core)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ${{ inputs.dir }}
+      - uses: actions/checkout@v7
+        if: inputs.core-repo != ''
+        with:
+          repository: ${{ inputs.core-repo }}
+          path: ${{ inputs.core-dir }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: ${{ inputs.dir }}
+        run: npm install ${{ inputs.core-repo != '' && format('--no-save ../{0}', inputs.core-dir) || '' }}
+      - name: Test
+        working-directory: ${{ inputs.dir }}
+        run: npm test
+      - name: Lint
+        working-directory: ${{ inputs.dir }}
+        run: npm run lint

@@ -1,0 +1,50 @@
+name: Android tests
+
+# Runs one Gradle module's unit tests. The caller checks out nothing: this workflow checks out the repo itself and,
+# for a UI package, the core package next to it, because the UI build includes ../<core-dir> from source.
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Folder the repo is checked out into, as the SDK's sibling-folder name (for example android-ui)
+        type: string
+        required: true
+      module:
+        description: Gradle module whose unit tests run (for example synqt-sdk-ui)
+        type: string
+        required: true
+      core-repo:
+        description: Repository of the core package, when this package builds against it from source
+        type: string
+        default: ''
+      core-dir:
+        description: Folder the core package is checked out into (for example android-core)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ${{ inputs.dir }}
+      - uses: actions/checkout@v7
+        if: inputs.core-repo != ''
+        with:
+          repository: ${{ inputs.core-repo }}
+          path: ${{ inputs.core-dir }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Unit tests
+        working-directory: ${{ inputs.dir }}
+        run: ./gradlew :${{ inputs.module }}:testDebugUnitTest -q

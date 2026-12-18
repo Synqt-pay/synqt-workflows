@@ -1,0 +1,54 @@
+name: Flutter tests
+
+# Analyzes and tests a Flutter package. With a core repo it points synqt_core at that checkout.
+# Info-level notices (such as a newer Flutter deprecating an import) do not fail the run; warnings and errors do.
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Folder the repo is checked out into (for example flutter-ui)
+        type: string
+        required: true
+      core-repo:
+        description: Repository of the core package, when this package builds against it from source
+        type: string
+        default: ''
+      core-dir:
+        description: Folder the core package is checked out into (for example flutter-core)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ${{ inputs.dir }}
+      - uses: actions/checkout@v7
+        if: inputs.core-repo != ''
+        with:
+          repository: ${{ inputs.core-repo }}
+          path: ${{ inputs.core-dir }}
+      - name: Use the core checkout
+        if: inputs.core-repo != ''
+        working-directory: ${{ inputs.dir }}
+        run: |
+          printf 'dependency_overrides:\n  synqt_core:\n    path: ../${{ inputs.core-dir }}\n' > pubspec_overrides.yaml
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencies
+        working-directory: ${{ inputs.dir }}
+        run: flutter pub get
+      - name: Analyze
+        working-directory: ${{ inputs.dir }}
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        working-directory: ${{ inputs.dir }}
+        run: flutter test
