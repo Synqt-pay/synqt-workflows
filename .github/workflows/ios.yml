@@ -1,0 +1,43 @@
+name: iOS tests
+
+# Builds and tests a Swift package on macOS. With a core repo it builds against that checkout (SYNQT_LOCAL=1).
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Folder the repo is checked out into (for example ios-ui)
+        type: string
+        required: true
+      core-repo:
+        description: Repository of the core package, when this package builds against it from source
+        type: string
+        default: ''
+      core-dir:
+        description: Folder the core package is checked out into (for example ios-core)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      SYNQT_LOCAL: ${{ inputs.core-repo != '' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ${{ inputs.dir }}
+      - uses: actions/checkout@v7
+        if: inputs.core-repo != ''
+        with:
+          repository: ${{ inputs.core-repo }}
+          path: ${{ inputs.core-dir }}
+      - name: Build
+        working-directory: ${{ inputs.dir }}
+        run: swift build
+      - name: Test
+        working-directory: ${{ inputs.dir }}
+        run: swift test
